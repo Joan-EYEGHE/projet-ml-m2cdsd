@@ -1,0 +1,49 @@
+# ============================================================================
+# Orchestration Docker — API + Dashboard
+# Usage : docker-compose up --build
+# ============================================================================
+version: '3.8'
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    container_name: ml-api
+    ports:
+      - "8000:8000"
+    volumes:
+      # Permet de mettre à jour les modèles sans rebuilder l'image
+      - ./models:/app/models:ro
+    environment:
+      - MODELS_DIR=/app/models
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - ml-network
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: dashboard/Dockerfile
+    container_name: ml-dashboard
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./models:/app/models:ro
+    environment:
+      - MODELS_DIR=/app/models
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - ml-network
+
+networks:
+  ml-network:
+    driver: bridge
